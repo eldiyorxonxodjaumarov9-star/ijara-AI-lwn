@@ -47,41 +47,58 @@ const nextConfig: NextConfig = {
     ],
   },
   async rewrites() {
-    const backend = process.env.BACKEND_URL?.replace(/\/$/, "");
-    if (!backend) return [];
+    // Proxy independent RobotRent app under /robotrent (before local pages/assets).
+    // No Ijara auth/session is forwarded; RobotRent keeps its own Neon DB + login.
+    const robotRentOrigin = (
+      process.env.ROBOTRENT_ORIGIN || "https://robotrent.vercel.app"
+    ).replace(/\/$/, "");
 
-    const rules: { source: string; destination: string }[] = [
+    const beforeFiles = [
       {
-        source: "/api/health",
-        destination: `${backend}/health`,
+        source: "/robotrent",
+        destination: `${robotRentOrigin}/robotrent`,
+      },
+      {
+        source: "/robotrent/:path*",
+        destination: `${robotRentOrigin}/robotrent/:path*`,
       },
     ];
 
-    for (const segment of NEST_API_SEGMENTS) {
-      rules.push(
+    const backend = process.env.BACKEND_URL?.replace(/\/$/, "");
+    const afterFiles: { source: string; destination: string }[] = [];
+
+    if (backend) {
+      afterFiles.push({
+        source: "/api/health",
+        destination: `${backend}/health`,
+      });
+
+      for (const segment of NEST_API_SEGMENTS) {
+        afterFiles.push(
+          {
+            source: `/api/${segment}`,
+            destination: `${backend}/api/${segment}`,
+          },
+          {
+            source: `/api/${segment}/:path*`,
+            destination: `${backend}/api/${segment}/:path*`,
+          }
+        );
+      }
+
+      afterFiles.push(
         {
-          source: `/api/${segment}`,
-          destination: `${backend}/api/${segment}`,
+          source: "/uploads/:path*",
+          destination: `${backend}/uploads/:path*`,
         },
         {
-          source: `/api/${segment}/:path*`,
-          destination: `${backend}/api/${segment}/:path*`,
+          source: "/health",
+          destination: `${backend}/health`,
         }
       );
     }
 
-    rules.push(
-      {
-        source: "/uploads/:path*",
-        destination: `${backend}/uploads/:path*`,
-      },
-      {
-        source: "/health",
-        destination: `${backend}/health`,
-      }
-    );
-
-    return rules;
+    return { beforeFiles, afterFiles };
   },
 };
 

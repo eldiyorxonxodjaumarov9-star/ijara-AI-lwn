@@ -128,7 +128,7 @@ export const navigation: NavSection[] = [
       {
         titleKey: "nav.platformRental",
         label: "RobotRent CRM",
-        href: "/robotrent-crm",
+        href: "/robotrent/crm",
         icon: Bot,
         roles: ["admin", "manager"],
       },

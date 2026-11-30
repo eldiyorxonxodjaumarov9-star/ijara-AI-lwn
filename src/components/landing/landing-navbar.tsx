@@ -150,7 +150,7 @@ export function LandingNavbar({ activePath }: { activePath?: string } = {}) {
                 {t(link.labelKey)}
               </a>
             ))}
-            <Link
+            <a
               href="/robotrent"
               className={cn(
                 "text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none",
@@ -160,7 +160,7 @@ export function LandingNavbar({ activePath }: { activePath?: string } = {}) {
               )}
             >
               {ROBOTRENT_NAV_LABEL}
-            </Link>
+            </a>
           </nav>
         )}
 
@@ -258,7 +258,7 @@ export function LandingNavbar({ activePath }: { activePath?: string } = {}) {
             );
           })}
           {!isPortal ? (
-            <Link
+            <a
               href="/robotrent"
               onClick={closeMenu}
               className={cn(
@@ -269,7 +269,7 @@ export function LandingNavbar({ activePath }: { activePath?: string } = {}) {
               )}
             >
               {ROBOTRENT_NAV_LABEL}
-            </Link>
+            </a>
           ) : null}
           <div
             className={cn(

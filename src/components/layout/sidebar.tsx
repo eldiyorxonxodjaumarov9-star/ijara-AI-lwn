@@ -138,6 +138,47 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     item.href === "/debts" && liveDebtCount > 0
                       ? `${title}, ${liveDebtCount} ta`
                       : title;
+                  const linkClassName = cn(
+                    "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 max-lg:min-h-11",
+                    active
+                      ? "bg-sky-500/15 text-sky-100 shadow-[0_0_24px_rgb(56_189_248_/_0.12)] ring-1 ring-sky-400/30"
+                      : "text-slate-400 hover:bg-white/5 hover:text-slate-100"
+                  );
+                  const linkBody = (
+                    <>
+                      <item.icon
+                        className={cn(
+                          "size-4 shrink-0 transition-colors",
+                          active && "text-sky-300"
+                        )}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{title}</span>
+                      {item.href === "/debts" && liveDebtCount > 0 && (
+                        <span
+                          className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full bg-rose-500/90 text-[10px] font-bold leading-none text-white"
+                          aria-hidden="true"
+                        >
+                          {liveDebtCount > 99 ? "99+" : liveDebtCount}
+                        </span>
+                      )}
+                    </>
+                  );
+                  // Full document navigation so /robotrent* hits the external rewrite proxy.
+                  if (item.href.startsWith("/robotrent")) {
+                    return (
+                      <li key={item.href}>
+                        <a
+                          href={item.href}
+                          onClick={onNavigate}
+                          aria-label={debtsLabel}
+                          title={debtsLabel}
+                          className={linkClassName}
+                        >
+                          {linkBody}
+                        </a>
+                      </li>
+                    );
+                  }
                   return (
                     <li key={item.href}>
                       <Link
@@ -145,28 +186,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                         onClick={onNavigate}
                         aria-label={debtsLabel}
                         title={debtsLabel}
-                        className={cn(
-                          "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 max-lg:min-h-11",
-                          active
-                            ? "bg-sky-500/15 text-sky-100 shadow-[0_0_24px_rgb(56_189_248_/_0.12)] ring-1 ring-sky-400/30"
-                            : "text-slate-400 hover:bg-white/5 hover:text-slate-100"
-                        )}
+                        className={linkClassName}
                       >
-                        <item.icon
-                          className={cn(
-                            "size-4 shrink-0 transition-colors",
-                            active && "text-sky-300"
-                          )}
-                        />
-                        <span className="min-w-0 flex-1 truncate">{title}</span>
-                        {item.href === "/debts" && liveDebtCount > 0 && (
-                          <span
-                            className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full bg-rose-500/90 text-[10px] font-bold leading-none text-white"
-                            aria-hidden="true"
-                          >
-                            {liveDebtCount > 99 ? "99+" : liveDebtCount}
-                          </span>
-                        )}
+                        {linkBody}
                       </Link>
                     </li>
                   );

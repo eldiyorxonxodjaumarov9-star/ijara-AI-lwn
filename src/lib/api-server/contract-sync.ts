@@ -57,15 +57,28 @@ export async function upsertContractFromTenant(
       });
     }
 
-    // startDate locked — payment history periods stay intact
+    // startDate locked — payment history periods stay intact.
+    // Never shrink endDate or zero monthlyRent (that hid ACTIVE debts on /debts).
     const lockedStart = new Date(existing.startDate);
+    const computedEnd = addMonths(lockedStart, durationMonths);
+    const endDate =
+      existing.endDate.getTime() > computedEnd.getTime()
+        ? existing.endDate
+        : computedEnd;
+    const safeRent =
+      monthlyRent > 0
+        ? monthlyRent
+        : existing.monthlyRent > 0
+          ? existing.monthlyRent
+          : monthlyRent;
+
     return prisma.contract.update({
       where: { id: existing.id },
       data: {
-        monthlyRent,
-        deposit: tenant.depositAmount ?? 0,
-        depositPaid: tenant.depositPaid ?? false,
-        endDate: addMonths(lockedStart, durationMonths),
+        monthlyRent: safeRent,
+        deposit: tenant.depositAmount ?? existing.deposit,
+        depositPaid: tenant.depositPaid ?? existing.depositPaid,
+        endDate,
         // Never force ACTIVE; keep PENDING/ACTIVE as-is
         notes,
       },

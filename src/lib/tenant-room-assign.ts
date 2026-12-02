@@ -43,7 +43,19 @@ export async function assignTenantToRoom(input: AssignTenantToRoomInput) {
     ? new Date(tenant.entryDate)
     : new Date();
   const endDate = addMonths(startDate, durationMonths);
-  const monthlyPayment = room.price > 0 ? room.price : tenant.rentAmount;
+  const monthlyPayment =
+    room.price > 0
+      ? room.price
+      : tenant.rentAmount > 0
+        ? tenant.rentAmount
+        : existing?.monthlyPayment ?? 0;
+
+  const computedEnd = endDate.toISOString();
+  const preservedEnd =
+    existing?.endDate &&
+    new Date(existing.endDate).getTime() > new Date(computedEnd).getTime()
+      ? existing.endDate
+      : computedEnd;
 
   const contractPayload = {
     propertyId: room.id,
@@ -51,7 +63,7 @@ export async function assignTenantToRoom(input: AssignTenantToRoomInput) {
     propertyName: room.name,
     tenantName: tenant.fullName,
     startDate: existing?.startDate ?? startDate.toISOString(),
-    endDate: endDate.toISOString(),
+    endDate: preservedEnd,
     monthlyPayment,
     deposit: tenant.depositAmount ?? 0,
     depositPaid: tenant.depositPaid ?? false,
@@ -62,10 +74,20 @@ export async function assignTenantToRoom(input: AssignTenantToRoomInput) {
   let contractId: string;
   if (existing) {
     // Kirish sanasi / startDate saqlanadi — eski to'lovlar oylari o'chmasin
+    const renewEnd = addMonths(
+      new Date(existing.startDate),
+      durationMonths
+    ).toISOString();
+    const endKeep =
+      new Date(existing.endDate).getTime() > new Date(renewEnd).getTime()
+        ? existing.endDate
+        : renewEnd;
     await contractApi.update(existing.id, {
       ...contractPayload,
       startDate: existing.startDate,
-      endDate: addMonths(new Date(existing.startDate), durationMonths).toISOString(),
+      endDate: endKeep,
+      monthlyPayment:
+        monthlyPayment > 0 ? monthlyPayment : existing.monthlyPayment,
     });
     contractId = existing.id;
     await tenantApi.update(tenant.id, {

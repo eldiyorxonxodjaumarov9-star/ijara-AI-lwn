@@ -217,6 +217,73 @@ describe("upsertContractFromTenant — safety", () => {
     assert.equal(result!.status, "ACTIVE");
   });
 
+  it("does not zero monthlyRent when tenant.rentAmount is 0", async () => {
+    const existing = contractRow({
+      id: "c-rent",
+      tenantId: "t-rent",
+      propertyId: ROOM_303,
+      workspaceId: WS_A,
+      status: "ACTIVE",
+      monthlyRent: 2_000_000,
+      startDate: new Date("2025-12-01T00:00:00.000Z"),
+      endDate: new Date("2026-12-01T00:00:00.000Z"),
+    });
+    mock(prisma.contract, "findFirst", async () => existing);
+    mock(prisma.contract, "update", async (args: { data: Record<string, unknown> }) => {
+      assert.equal(args.data.monthlyRent, 2_000_000);
+      return {
+        ...existing,
+        ...args.data,
+        property: { id: ROOM_303, title: "303", status: "RENTED" },
+        tenant: tenant({ id: "t-rent", workspaceId: WS_A, rentAmount: 0 }),
+      };
+    });
+
+    const result = await upsertContractFromTenant(
+      tenant({ id: "t-rent", workspaceId: WS_A, rentAmount: 0 })
+    );
+    assert.ok(result);
+    assert.equal(result!.monthlyRent, 2_000_000);
+  });
+
+  it("does not shrink endDate below the existing contract end", async () => {
+    const existing = contractRow({
+      id: "c-end",
+      tenantId: "t-end",
+      propertyId: ROOM_303,
+      workspaceId: WS_A,
+      status: "ACTIVE",
+      monthlyRent: 2_000_000,
+      startDate: new Date("2025-01-01T00:00:00.000Z"),
+      endDate: new Date("2027-06-01T00:00:00.000Z"),
+    });
+    mock(prisma.contract, "findFirst", async () => existing);
+    mock(prisma.contract, "update", async (args: { data: { endDate: Date } }) => {
+      assert.equal(args.data.endDate.toISOString(), existing.endDate.toISOString());
+      return {
+        ...existing,
+        ...args.data,
+        property: { id: ROOM_303, title: "303", status: "RENTED" },
+        tenant: tenant({
+          id: "t-end",
+          workspaceId: WS_A,
+          contractDuration: 12,
+        }),
+      };
+    });
+
+    const result = await upsertContractFromTenant(
+      tenant({
+        id: "t-end",
+        workspaceId: WS_A,
+        rentAmount: 2_000_000,
+        contractDuration: 12,
+      })
+    );
+    assert.ok(result);
+    assert.equal(result!.endDate.toISOString(), existing.endDate.toISOString());
+  });
+
   it("rejects create when another tenant already has ACTIVE on the room", async () => {
     mock(prisma.contract, "findFirst", async (args: { where: Record<string, unknown> }) => {
       // Occupancy probe uses status + propertyId; tenant lookup does not.

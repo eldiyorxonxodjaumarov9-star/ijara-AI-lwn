@@ -258,6 +258,114 @@ describe("selectCanonicalDebts — carry-forward", () => {
     const contracts = [contract({ id: "c1", status: "pending" })];
     assert.equal(selectCanonicalDebts(contracts, [], [], at("2026-09-04")).length, 0);
   });
+
+  it("12. ACTIVE past formal endDate still accrues current unpaid month", () => {
+    // Sync often rewrote endDate = start + N oy; tenant still ACTIVE after that day.
+    // Without the fix, due on endDate day is excluded → "Qarzdorlik yo'q".
+    const contracts = [
+      contract({
+        id: "c1",
+        startDate: "2026-11-01",
+        endDate: "2026-12-01",
+        monthlyPayment: 2_000_000,
+        status: "active",
+      }),
+    ];
+    const payments = [
+      payment({
+        id: "p-nov",
+        amount: 2_000_000,
+        periodYear: 2026,
+        periodMonth: 11,
+        date: "2026-11-01T00:00:00.000Z",
+      }),
+    ];
+    // 1-dekabr muddati o'tgan, 2-dekabr — to'lov 0 → 2 000 000 qarz
+    const debts = selectCanonicalDebts(contracts, payments, [], at("2026-12-02"));
+    assert.equal(debts.length, 1);
+    assert.equal(debts[0]!.debt, 2_000_000);
+    assert.equal(debts[0]!.oldestUnpaidDueDate, "2026-12-01");
+  });
+
+  it("13. ACTIVE past endDate + partial payment leaves remaining debt", () => {
+    const contracts = [
+      contract({
+        id: "c1",
+        startDate: "2026-11-01",
+        endDate: "2026-12-01",
+        monthlyPayment: 2_000_000,
+        status: "active",
+      }),
+    ];
+    const payments = [
+      payment({
+        id: "p-nov",
+        amount: 2_000_000,
+        periodYear: 2026,
+        periodMonth: 11,
+        date: "2026-11-01T00:00:00.000Z",
+      }),
+      payment({
+        id: "p-dec",
+        amount: 1_000_000,
+        periodYear: 2026,
+        periodMonth: 12,
+        date: "2026-12-01T00:00:00.000Z",
+      }),
+    ];
+    const [row] = selectCanonicalDebts(contracts, payments, [], at("2026-12-02"));
+    assert.ok(row);
+    assert.equal(row.debt, 1_000_000);
+    assert.equal(row.unpaidMonths, 1);
+  });
+
+  it("14. terminated past endDate does not invent December after end", () => {
+    const contracts = [
+      contract({
+        id: "c1",
+        startDate: "2026-10-01",
+        endDate: "2026-11-01",
+        monthlyPayment: 2_000_000,
+        status: "terminated",
+      }),
+    ];
+    const payments = [
+      payment({
+        id: "p-oct",
+        amount: 2_000_000,
+        periodYear: 2026,
+        periodMonth: 10,
+        date: "2026-10-01T00:00:00.000Z",
+      }),
+    ];
+    const debts = selectCanonicalDebts(contracts, payments, [], at("2026-12-02"));
+    assert.equal(
+      debts.every((d) => !d.unpaidPeriods.some((p) => p.year === 2026 && p.month === 12)),
+      true
+    );
+  });
+
+  it("15. future due date is not debt yet", () => {
+    const contracts = [
+      contract({
+        id: "c1",
+        startDate: "2026-11-05",
+        endDate: "2027-11-05",
+        monthlyPayment: 2_000_000,
+      }),
+    ];
+    // payment day = start day 5; Dec 5 hali kelmagan, Nov paid...
+    const payments = [
+      payment({
+        id: "p-nov",
+        amount: 2_000_000,
+        periodYear: 2026,
+        periodMonth: 11,
+        date: "2026-11-05T00:00:00.000Z",
+      }),
+    ];
+    assert.equal(selectCanonicalDebts(contracts, payments, [], at("2026-12-02")).length, 0);
+  });
 });
 
 describe("summarizeCanonicalDebts — KPI", () => {

@@ -218,9 +218,28 @@ const tenant: MapperConfig = {
     depositAmount: n(d.depositAmount),
   }),
   toUpdate(d) {
-    const payload = this.toCreate(d) as Record<string, unknown>;
-    if (!payload.password) delete payload.password;
-    return payload;
+    // Faqat yuborilgan maydonlar — qisman PATCH rentAmount ni 0 qilmasin
+    const body: Record<string, unknown> = {};
+    if (d.fullName != null) body.fullName = d.fullName;
+    if (d.phone != null) body.phone = d.phone;
+    if (d.passport != null) body.passport = d.passport;
+    if (d.login !== undefined) body.login = d.login;
+    const password = (d as { password?: string }).password;
+    if (password) body.password = password;
+    if (d.telegram !== undefined) body.telegram = d.telegram || undefined;
+    if (d.email !== undefined) body.email = d.email || undefined;
+    if (d.address !== undefined) body.address = d.address || undefined;
+    if (d.rentAmount != null) body.rentAmount = n(d.rentAmount);
+    if (d.contractDuration !== undefined) {
+      body.contractDuration =
+        d.contractDuration != null ? n(d.contractDuration) : null;
+    }
+    if (d.entryDate != null) body.entryDate = d.entryDate;
+    if (d.paymentDueDate !== undefined) body.paymentDueDate = d.paymentDueDate;
+    if (d.depositPaid != null) body.depositPaid = Boolean(d.depositPaid);
+    if (d.depositAmount != null) body.depositAmount = n(d.depositAmount);
+    if (d.leftAt !== undefined) body.leftAt = d.leftAt || null;
+    return body;
   },
 };
 
@@ -258,7 +277,25 @@ const contract: MapperConfig = {
     notes: d.notes || undefined,
   }),
   toUpdate(d) {
-    return this.toCreate(d);
+    // Faqat yuborilgan maydonlar — qisman PATCH monthlyRent/endDate ni buzmasin
+    const body: Record<string, unknown> = {};
+    if (d.propertyId != null) body.propertyId = d.propertyId;
+    if (d.tenantId != null) body.tenantId = d.tenantId;
+    if (d.startDate != null) {
+      body.startDate = new Date(d.startDate as string).toISOString();
+    }
+    if (d.endDate != null) {
+      body.endDate = new Date(d.endDate as string).toISOString();
+    }
+    if (d.monthlyPayment != null) body.monthlyRent = n(d.monthlyPayment);
+    if (d.deposit != null) body.deposit = n(d.deposit);
+    if (d.depositPaid != null) body.depositPaid = Boolean(d.depositPaid);
+    if (d.status != null) {
+      body.status =
+        CONTRACT_STATUS_TO_API[d.status as ContractStatus] ?? "ACTIVE";
+    }
+    if (d.notes !== undefined) body.notes = d.notes || undefined;
+    return body;
   },
 };
 

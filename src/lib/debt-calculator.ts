@@ -102,14 +102,40 @@ function overdueBillingPeriods(
   return out;
 }
 
-/** Shartnoma amalda tugagan sana: endDate yoki arendator chiqib ketgan sana (qaysi biri oldin). */
-function effectiveEnd(contract: Contract, tenant: Tenant | undefined) {
-  const end = toTashkentParts(contract.endDate);
-  if (!tenant?.leftAt) return end;
-  const left = new Date(tenant.leftAt);
-  if (Number.isNaN(left.getTime())) return end;
-  const leftParts = toTashkentParts(left);
-  return compareParts(leftParts, end) < 0 ? leftParts : end;
+function addOneCalendarDay(parts: TashkentDateParts): TashkentDateParts {
+  const dim = daysInMonth(parts.year, parts.month);
+  if (parts.day < dim) return { year: parts.year, month: parts.month, day: parts.day + 1 };
+  if (parts.month < 12) return { year: parts.year, month: parts.month + 1, day: 1 };
+  return { year: parts.year + 1, month: 1, day: 1 };
+}
+
+/**
+ * Billing oynasining yuqori chegarasi (exclusive due check uchun).
+ * - Chiqib ketgan / tugatilgan / muddati o'tgan: endDate va leftAt dan erta tomoni.
+ * - Faol (ACTIVE) va hali chiqmagan: formal endDate o'tgan bo'lsa ham bugungacha
+ *   davom etadi — aks holda 12 oylik endDate qayta yozilganda joriy qarz yo'qoladi.
+ */
+function effectiveEnd(
+  contract: Contract,
+  tenant: Tenant | undefined,
+  today: TashkentDateParts
+) {
+  let end = toTashkentParts(contract.endDate);
+  if (tenant?.leftAt) {
+    const left = new Date(tenant.leftAt);
+    if (!Number.isNaN(left.getTime())) {
+      const leftParts = toTashkentParts(left);
+      if (compareParts(leftParts, end) < 0) end = leftParts;
+    }
+  }
+
+  const departed = Boolean(tenant?.leftAt);
+  const openActive = contract.status === "active" && !departed;
+  if (openActive && compareParts(end, today) <= 0) {
+    // due < end: bugungi to'lov sanasi ham hisobga olsin
+    return addOneCalendarDay(today);
+  }
+  return end;
 }
 
 /**
@@ -193,8 +219,8 @@ export function computeContractDebt(
 ): ContractDebtResult {
   const paymentDay = resolvePaymentDay(tenant, contract);
   const start = toTashkentParts(contract.startDate);
-  const end = effectiveEnd(contract, tenant);
   const today = getTashkentDateParts(now);
+  const end = effectiveEnd(contract, tenant, today);
   const monthly = contract.monthlyPayment || 0;
 
   const overdueMonths = overdueBillingPeriods(start, end, paymentDay, today);

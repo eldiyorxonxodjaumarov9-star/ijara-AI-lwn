@@ -1,0 +1,62 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+/backups/
+.data/
+scripts/.tmp-docx-extract/
+scripts/.tmp*
+scripts/.tmp-*/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+!services/hermes-agent/.env.example
+!**/api/**/auth/**
+/auth
+/auth-wal
+/auth-shm
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+.vercel
+
+# Hermes Agent runtime (credentials, venv, cache — never commit)
+services/hermes-agent/.hermes/
+services/hermes-agent/.env
+!**/.env.example
+**/.hermes/
+hermes-agent/venv/
+**/hermes-agent/venv/

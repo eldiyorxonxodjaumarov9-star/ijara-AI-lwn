@@ -1,0 +1,2563 @@
+// ArendaHub — Enterprise Property Management SaaS
+// Prisma schema (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===================== ENUMS =====================
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum WorkspaceMemberRole {
+  OWNER
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum SubscriptionStatus {
+  DEMO
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum RentalIndustry {
+  OFFICE_RENTAL
+  APARTMENT_RENTAL
+  HOTEL_HOSTEL
+  CAR_RENTAL
+  RETAIL_RENTAL
+  WAREHOUSE_RENTAL
+  VILLA_RENTAL
+  COMMERCIAL_RENTAL
+  OTHER
+}
+
+enum DebtAdjustmentType {
+  WRITE_OFF
+}
+
+enum ManualDebtStatus {
+  OPEN
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
+  RESERVED
+}
+
+enum ContractStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK
+  OTHER
+}
+
+enum ExpenseCategory {
+  UTILITIES
+  SALARY
+  TAX
+  REPAIR
+  MARKETING
+  ADVANCE
+  OTHER
+  /// Present in the DB since 20261007090000 but not used by the app — utilities live in MonthlyExpenseType.
+  WASTE_SERVICE
+  ELECTRICITY
+  WATER
+  GAS
+  INTERNET
+}
+
+enum MonthlyExpenseType {
+  WATER
+  ELECTRICITY
+  OFFICE
+  CUSTOM
+  WASTE_SERVICE
+  GAS
+  INTERNET
+  TAX
+}
+
+enum MaintenanceStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum RobotRentApplicationType {
+  CUSTOMER
+  DISTRIBUTOR
+  MANUFACTURER
+}
+
+enum RobotRentApplicationStatus {
+  RECEIVED
+  SITE_INSPECTION
+  TRIAL_OFFER
+  MONTHLY_RENTAL
+  REJECTED
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  SUCCESS
+  CONTRACT_EXPIRED
+  LATE_PAYMENT
+}
+
+enum ClientStatus {
+  NEW
+  MATCHED
+  ARCHIVED
+}
+
+enum ContactInterest {
+  INTERESTED
+  CALLED
+  THINKING
+  VISITED
+  FOLLOW_UP
+  NOT_INTERESTED
+}
+
+enum TelegramAiLeadStatus {
+  NEW
+  QUALIFYING
+  QUALIFIED
+  VIEWING_REQUESTED
+  HANDOFF
+  CLOSED
+  LOST
+}
+
+enum AiAgentScriptCategory {
+  GREETING
+  PRICE_INFO
+  CONTRACT
+  VIEWING
+  PAYMENT
+  PARKING
+  INTERNET
+  GENERAL
+}
+
+enum AiAgentMediaCategory {
+  ROOM
+  OFFICE
+  BUILDING
+  ENTRANCE
+  PARKING
+  LOCATION
+  OTHER
+}
+
+enum RoomAccessGrantStatus {
+  PLANNED
+  CANCELLED
+}
+
+enum RoomAccessPermissionType {
+  PIN
+  APP
+  CARD
+  PERMANENT
+  TEMPORARY
+}
+
+enum TtlockConnectionStatus {
+  DISCONNECTED
+  CONNECTED
+  TOKEN_EXPIRED
+  ERROR
+  SYNCING
+}
+
+enum TtlockDeviceOnlineStatus {
+  UNKNOWN
+  ONLINE
+  OFFLINE
+}
+
+enum TtlockAccessCredentialType {
+  PASSCODE
+  EKEY
+}
+
+enum TtlockAccessSyncStatus {
+  PLANNED
+  PENDING_SYNC
+  SENT
+  ACTIVE
+  EXPIRED
+  REVOKE_PENDING
+  REVOKED
+  FAILED
+  READY_FOR_BLUETOOTH
+  BLUETOOTH_SYNCING
+  INSTALLED_ON_LOCK
+  BLUETOOTH_SYNC_FAILED
+}
+
+enum TtlockTransport {
+  REMOTE_GATEWAY
+  REMOTE_WIFI
+  LOCAL_BLUETOOTH
+}
+
+enum TtlockBluetoothSessionStatus {
+  CREATED
+  SYNCING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum TtlockBluetoothEntryStatus {
+  READY_FOR_BLUETOOTH
+  BLUETOOTH_SYNCING
+  INSTALLED_ON_LOCK
+  BLUETOOTH_SYNC_FAILED
+}
+
+enum TtlockRemoteCommandType {
+  UNLOCK
+  LOCK
+}
+
+enum TtlockRemoteCommandStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+}
+
+// ===================== MODELS =====================
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  password            String
+  fullName            String
+  phone               String?
+  role                Role      @default(EMPLOYEE)
+  /** Server-side internal/platform account — never set from client. */
+  isInternalAccount   Boolean   @default(false)
+  isActive            Boolean   @default(true)
+  avatarUrl           String?
+  language            String    @default("uz")
+  refreshTokenHash    String?
+  resetToken          String?
+  resetTokenExp       DateTime?
+  lastLoginAt         DateTime?
+  telegramAdminChatId String?   @unique
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  telegramAdminDevices TelegramAdminDevice[]
+  tasksCreated         WorkTask[]             @relation("TaskCreatedBy")
+  tasksDeleted         WorkTask[]             @relation("TaskDeletedBy")
+  taskReviews          WorkTaskReport[]       @relation("TaskReportReviewedBy")
+  taskStatusEvents     WorkTaskStatusEvent[]  @relation("TaskStatusActor")
+  ttlockConnections    TtlockConnection[]
+  ttlockRemoteCommands TtlockRemoteCommand[]
+  contractRequestsCreated ContractRequest[]   @relation("ContractRequestCreatedBy")
+  contractStatusEvents    ContractStatusEvent[] @relation("ContractStatusActor")
+  workspaceMemberships WorkspaceMembership[]
+  debtAdjustments      DebtAdjustment[]
+  manualDebtsCreated   ManualDebt[]           @relation("ManualDebtCreatedBy")
+  manualDebtsCancelled ManualDebt[]           @relation("ManualDebtCancelledBy")
+  manualDebtPayments   ManualDebtPayment[]
+  activityEvents       WorkspaceActivityEvent[]
+  robotRentStatusEvents RobotRentStatusEvent[] @relation("RobotRentStatusActor")
+
+  @@index([phone])
+  @@index([role])
+  @@index([isInternalAccount])
+  @@map("users")
+}
+
+/** Email OTP for passwordless login/signup — code stored hashed only. */
+model EmailOtpVerification {
+  id          String    @id @default(uuid())
+  email       String
+  codeHash    String
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email, consumedAt])
+  @@index([expiresAt])
+  @@map("email_otp_verifications")
+}
+
+/** SaaS workspace (company/organization). Existing production data → one internal workspace. */
+model Workspace {
+  id         String          @id @default(uuid())
+  name       String
+  slug       String?         @unique
+  isInternal Boolean         @default(false)
+  /** Legacy rows stay OTHER until a new signup picks an industry. */
+  industry   RentalIndustry  @default(OTHER)
+  /** Set by the signup demo seed; anchors which records count as seeded demo data. */
+  demoSeededAt      DateTime?
+  /** Once set, demo data was cleared and the seed must never run again. Independent of plan. */
+  demoDataClearedAt DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  memberships  WorkspaceMembership[]
+  subscription WorkspaceSubscription?
+  properties   Property[]
+  tenants      Tenant[]
+  contracts    Contract[]
+  payments     Payment[]
+  expenses     Expense[]
+  maintenances Maintenance[]
+  employees    Employee[]
+  partnerCompanies PartnerCompany[]
+  clients      Client[]
+  contactLeads ContactLead[]
+  telegramAiLeads TelegramAiLead[]
+  aiAgentScripts  AiAgentScript[]
+  aiAgentLocations AiAgentLocation[]
+  aiAgentContacts AiAgentContact[]
+  aiAgentMedia    AiAgentMedia[]
+  workTasks    WorkTask[]
+  notifications Notification[]
+  companyProfile Company?
+  vehicles      Vehicle[]
+  vehicleRentals VehicleRental[]
+  bookings      Booking[]
+  sourcePayments SourcePayment[]
+  debtAdjustments DebtAdjustment[]
+  manualDebts        ManualDebt[]
+  manualDebtPayments ManualDebtPayment[]
+  activityEvents     WorkspaceActivityEvent[]
+  agentRuns          AgentRun[]
+  agentActionAudits  AgentActionAudit[]
+  agentSettings      AgentSettings?
+  attendanceBotLinks AttendanceBotLink[]
+  attendanceCheckIns AttendanceCheckIn[]
+  attendanceAuditLogs AttendanceAuditLog[]
+  feedbackQrCodes     FeedbackQrCode[]
+  cleanlinessFeedbacks CleanlinessFeedback[]
+
+  @@index([isInternal])
+  @@map("workspaces")
+}
+
+enum ActivityActorType {
+  HUMAN
+  AI
+  AUTOMATION
+}
+
+/// Successful business actions only. Written server-side; actorType is derived from actionType.
+model WorkspaceActivityEvent {
+  id          String            @id @default(uuid())
+  workspaceId String
+  userId      String?
+  actorType   ActivityActorType
+  actionType  String
+  featureKey  String
+  entityType  String?
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, featureKey, actorType])
+  @@map("workspace_activity_events")
+}
+
+enum VehicleStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
+  INACTIVE
+}
+
+/// CAR_RENTAL fleet. Not linked to contracts/payments yet.
+model Vehicle {
+  id          String        @id @default(uuid())
+  workspaceId String
+  name        String
+  brand       String
+  model       String
+  year        Int
+  plateNumber String
+  status      VehicleStatus @default(AVAILABLE)
+  dailyRate   Float         @default(0)
+  color       String?
+  vin         String?
+  mileage     Int           @default(0)
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  rentals   VehicleRental[]
+
+  @@unique([workspaceId, plateNumber])
+  @@index([workspaceId])
+  @@index([status])
+  @@map("vehicles")
+}
+
+enum VehicleRentalStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+/// CAR_RENTAL rental. Separate from Contract (propertyId is required there).
+/// Not linked to payments yet: totalAmount is the agreed price, not income.
+model VehicleRental {
+  id          String              @id @default(uuid())
+  workspaceId String
+  vehicleId   String
+  tenantId    String
+  /// Calendar dates (Asia/Tashkent midnight); both days are inclusive.
+  startDate   DateTime
+  endDate     DateTime
+  days        Int
+  dailyRate   Float
+  totalAmount Float
+  status      VehicleRentalStatus @default(PLANNED)
+  notes       String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// NoAction: a vehicle with rental history cannot be deleted directly, but a
+  /// workspace delete still cascades through both tables in one statement.
+  vehicle   Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: NoAction)
+  /// NoAction: deleting a customer must not erase rental history.
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: NoAction)
+  payments  SourcePayment[]
+
+  @@index([workspaceId])
+  @@index([vehicleId, status])
+  @@index([tenantId])
+  @@map("vehicle_rentals")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+}
+
+enum BookingArrivalStatus {
+  EXPECTED
+  ARRIVED
+  NO_SHOW
+}
+
+/// HOTEL_HOSTEL / VILLA_RENTAL short stays. Separate from Contract (monthly leases).
+/// Not linked to payments: totalAmount is the agreed price, not income.
+model Booking {
+  id            String               @id @default(uuid())
+  workspaceId   String
+  propertyId    String
+  /// Null for a reservation whose guest has not arrived yet; set when the guest record is linked.
+  tenantId      String?
+  guestName     String               @default("")
+  guestPhone    String?
+  arrivalStatus BookingArrivalStatus @default(EXPECTED)
+  /// Asia/Tashkent midnight. Nights = checkOut - checkIn; checkOut day is free for the next guest.
+  checkInDate  DateTime
+  checkOutDate DateTime
+  nights       Int
+  nightlyRate  Float
+  totalAmount  Float
+  status       BookingStatus @default(CONFIRMED)
+  guestCount   Int           @default(1)
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// NoAction on both: deleting a room or guest must never erase booking history.
+  property  Property  @relation(fields: [propertyId], references: [id], onDelete: NoAction)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id], onDelete: NoAction)
+  payments  SourcePayment[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, checkInDate])
+  @@index([propertyId, status])
+  @@index([tenantId])
+  @@map("bookings")
+}
+
+enum PaymentSourceType {
+  VEHICLE_RENTAL
+  BOOKING
+}
+
+/// Payments for CAR rentals and HOTEL/VILLA bookings. Contract payments stay in `payments`.
+/// Exactly one source id is set and it must match sourceType (DB CHECK).
+model SourcePayment {
+  id              String            @id @default(uuid())
+  workspaceId     String
+  sourceType      PaymentSourceType
+  vehicleRentalId String?
+  bookingId       String?
+  amount          Float
+  paymentDate     DateTime          @default(now())
+  paymentMethod   PaymentMethod     @default(CASH)
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// NoAction: a rental/booking with payments cannot be hard-deleted.
+  vehicleRental VehicleRental? @relation(fields: [vehicleRentalId], references: [id], onDelete: NoAction)
+  booking       Booking?       @relation(fields: [bookingId], references: [id], onDelete: NoAction)
+
+  @@index([workspaceId, paymentDate])
+  @@index([vehicleRentalId])
+  @@index([bookingId])
+  @@map("source_payments")
+}
+
+model WorkspaceMembership {
+  id          String              @id @default(uuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceMemberRole @default(OWNER)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_memberships")
+}
+
+model WorkspaceSubscription {
+  id                 String             @id @default(uuid())
+  workspaceId        String             @unique
+  status             SubscriptionStatus @default(DEMO)
+  plan               String?            @default("demo")
+  startedAt          DateTime           @default(now())
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  demoStartedAt      DateTime?
+  demoEndsAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("workspace_subscriptions")
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  workspaceId String? @unique
+  name      String   @default("ArendaHub")
+  email     String?
+  phone     String?
+  address   String?
+  logoUrl   String?
+  currency  String   @default("UZS")
+  locale    String   @default("uz")
+  timezone  String   @default("Asia/Tashkent")
+  taxRate   Float    @default(0.04)
+  /** Shartnoma lessor (ijaraga beruvchi) rekvizitlari — PII, public emas */
+  lessorFullName   String?
+  lessorPassport   String?
+  lessorJshshir    String?
+  lessorAddress    String?
+  lessorCity       String?  @default("Тошкент шаҳри")
+  lessorBankStir   String?
+  lessorBankMfo    String?
+  lessorBankName   String?
+  lessorAccount    String?
+  lessorCardNumber String?
+  lessorPhone      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@map("company")
+}
+
+model Property {
+  id          String         @id @default(uuid())
+  workspaceId String?
+  title       String
+  address     String
+  region      String
+  district    String
+  building    String?
+  rentPrice   Float          @default(0)
+  rooms       Int            @default(0)
+  area        Float          @default(0)
+  description String?
+  status      PropertyStatus @default(AVAILABLE)
+  images      String[]       @default([])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  workspace            Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contracts            Contract[]
+  maintenances         Maintenance[]
+  roomLockSettings     RoomLockSettings?
+  roomAccessGrants     RoomAccessGrant[]
+  roomAccessLogEvents  RoomAccessLogEvent[]
+  ttlockRemoteCommands TtlockRemoteCommand[]
+  contractRequests     ContractRequest[]
+  aiAgentMedia         AiAgentMedia[]
+  bookings             Booking[]
+  manualDebts          ManualDebt[]
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([region])
+  @@index([building])
+  @@map("properties")
+}
+
+model Tenant {
+  id               String    @id @default(uuid())
+  workspaceId      String?
+  clientNumber     String?   @unique
+  fullName         String
+  phone            String
+  passport         String
+  login            String?   @unique
+  password         String?
+  telegram         String?
+  telegramChatId   String?   @unique
+  email            String?
+  address          String?
+  rentAmount       Float     @default(0)
+  contractDuration Int?
+  entryDate        DateTime?
+  paymentDueDate   DateTime?
+  depositPaid      Boolean   @default(false)
+  depositAmount    Float     @default(0)
+  leftAt           DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  workspace        Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contracts        Contract[]
+  clients          Client[]
+  archives         TenantArchive[]
+  telegramBotUsers TelegramBotUser[]
+  roomAccessGrants RoomAccessGrant[]
+  contractRequests ContractRequest[]
+  vehicleRentals   VehicleRental[]
+  bookings         Booking[]
+  debtAdjustments  DebtAdjustment[]
+
+  @@index([workspaceId])
+  @@map("tenants")
+}
+
+model Contract {
+  id          String         @id @default(uuid())
+  workspaceId String?
+  propertyId  String
+  tenantId    String
+  startDate   DateTime
+  endDate     DateTime
+  monthlyRent Float          @default(0)
+  deposit     Float          @default(0)
+  depositPaid Boolean        @default(false)
+  status      ContractStatus @default(ACTIVE)
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  workspace Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  property Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  archives TenantArchive[]
+  debtAdjustments DebtAdjustment[]
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([propertyId])
+  @@index([tenantId])
+  @@map("contracts")
+}
+
+/**
+ * Qarzni hisobdan chiqarish (write-off). To'lov emas — canonical debt
+ * calculator uni to'lovlardan keyin alohida ayiradi. Audit uchun o'chirilmaydi.
+ */
+model DebtAdjustment {
+  id          String             @id @default(uuid())
+  workspaceId String
+  contractId  String
+  tenantId    String
+  amount      Float
+  type        DebtAdjustmentType @default(WRITE_OFF)
+  reason      String
+  createdById String?
+  createdAt   DateTime           @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contract  Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([contractId, type, reason])
+  @@index([workspaceId])
+  @@index([tenantId])
+  @@map("debt_adjustments")
+}
+
+/**
+ * Shartnomaga bog'lanmagan, qo'lda kiritilgan qarz. Contract/Payment ledger'iga
+ * aralashmaydi; o'chirilmaydi — bekor qilish CANCELLED + audit maydonlari.
+ */
+model ManualDebt {
+  id               String           @id @default(uuid())
+  workspaceId      String
+  propertyId       String?
+  debtorName       String
+  debtorPhone      String?
+  debtorOccupation String?
+  description      String?
+  originalAmount   Float
+  paidAmount       Float            @default(0)
+  remainingAmount  Float
+  debtDate         DateTime
+  status           ManualDebtStatus @default(OPEN)
+  telegramChatId   String?
+  notes            String?
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  closedAt         DateTime?
+  cancelledAt      DateTime?
+  cancelledById    String?
+  cancelReason     String?
+
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  property    Property?           @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  createdBy   User?               @relation("ManualDebtCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  cancelledBy User?               @relation("ManualDebtCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  payments    ManualDebtPayment[]
+
+  @@index([workspaceId, status])
+  @@index([propertyId])
+  @@map("manual_debts")
+}
+
+model ManualDebtPayment {
+  id           String   @id @default(uuid())
+  manualDebtId String
+  workspaceId  String
+  amount       Float
+  paymentDate  DateTime
+  notes        String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  manualDebt ManualDebt @relation(fields: [manualDebtId], references: [id], onDelete: Cascade)
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([manualDebtId])
+  @@index([workspaceId])
+  @@map("manual_debt_payments")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  workspaceId   String?
+  contractId    String
+  amount        Float
+  paymentDate   DateTime      @default(now())
+  /**
+   * Qaysi oy uchun to'langan (1–12). Belgilansa shu oyga birikadi.
+   */
+  periodYear    Int?
+  periodMonth   Int?
+  paymentMethod PaymentMethod @default(CASH)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([contractId])
+  @@index([paymentDate])
+  @@index([periodYear, periodMonth])
+  @@map("payments")
+}
+
+model PartnerCompany {
+  id          String   @id @default(uuid())
+  workspaceId String?
+  name        String
+  phone       String?
+  notes       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employees Employee[]
+
+  @@index([workspaceId])
+  @@index([name])
+  @@index([active])
+  @@map("companies")
+}
+
+model Employee {
+  id            String    @id @default(uuid())
+  workspaceId   String?
+  fullName      String
+  phone         String?
+  position      String?
+  monthlySalary Float     @default(0)
+  /**
+   * Har oy oylik beriladigan kun (1–31)
+   */
+  salaryPayDay  Int?
+  active        Boolean   @default(true)
+  notes         String?
+  companyId     String?
+  /**
+   * Ish boshlagan sana
+   */
+  startedAt     DateTime?
+  /**
+   * Telegram bot bog‘lanishi (xodim vazifalari)
+   */
+  telegramChatId    String?   @unique
+  telegramUserId    String?
+  telegramLinkedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company  PartnerCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  expenses Expense[]
+  tasks    WorkTask[]
+  taskReports WorkTaskReport[]
+  attendanceLinks    AttendanceBotLink[]
+  attendanceCheckIns AttendanceCheckIn[]
+
+  @@unique([phone])
+  @@index([workspaceId])
+  @@index([active])
+  @@index([fullName])
+  @@index([salaryPayDay])
+  @@index([companyId])
+  @@map("employees")
+}
+
+model Expense {
+  id                String              @id @default(uuid())
+  workspaceId       String?
+  title             String
+  amount            Float
+  category          ExpenseCategory     @default(OTHER)
+  date              DateTime            @default(now())
+  notes             String?
+  receiptUrl        String?
+  employeeId        String?
+  /**
+   * Oylik xarajat turi: suv, elektr, ofis, boshqa
+   */
+  monthlyType       MonthlyExpenseType?
+  /**
+   * monthlyType=CUSTOM bo‘lganda foydalanuvchi yozgan nom
+   */
+  monthlyTypeCustom String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([category])
+  @@index([date])
+  @@index([employeeId])
+  @@index([monthlyType])
+  @@map("expenses")
+}
+
+model Maintenance {
+  id          String            @id @default(uuid())
+  workspaceId String?
+  propertyId  String
+  title       String
+  description String?
+  cost        Float             @default(0)
+  status      MaintenanceStatus @default(PENDING)
+  images      String[]          @default([])
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([propertyId])
+  @@map("maintenance")
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  workspaceId String?
+  userId      String?
+  title       String
+  message     String
+  type        NotificationType @default(INFO)
+  isRead      Boolean          @default(false)
+  meta        Json?
+  createdAt   DateTime         @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entity])
+  @@map("audit_logs")
+}
+
+model Client {
+  id            String       @id @default(uuid())
+  workspaceId   String?
+  fullName      String
+  phone         String
+  status        ClientStatus @default(NEW)
+  tenantId      String?
+  depositPaid   Boolean      @default(false)
+  depositAmount Float        @default(0)
+  loginCount    Int          @default(1)
+  firstLoginAt  DateTime     @default(now())
+  lastLoginAt   DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([phone])
+  @@index([status])
+  @@index([tenantId])
+  @@map("clients")
+}
+
+// Klient chiqgandan keyin saqlanadigan to'liq tarix (to'lovlar o'chmaydi)
+model TenantArchive {
+  id               String    @id @default(uuid())
+  clientNumber     String
+  tenantId         String?
+  contractId       String?
+  fullName         String
+  phone            String
+  passport         String?
+  propertyId       String?
+  propertyName     String
+  entryDate        DateTime?
+  leaveDate        DateTime  @default(now())
+  contractStart    DateTime
+  contractEnd      DateTime
+  monthlyRent      Float     @default(0)
+  deposit          Float     @default(0)
+  depositPaid      Boolean   @default(false)
+  contractDuration Int?
+  totalPaid        Float     @default(0)
+  paymentCount     Int       @default(0)
+  notes            String?
+  createdAt        DateTime  @default(now())
+
+  tenant   Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  contract Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  @@index([clientNumber])
+  @@index([tenantId])
+  @@index([leaveDate])
+  @@index([propertyName])
+  @@map("tenant_archives")
+}
+
+/**
+ * Telefon qilgan / qiziqqan kontaktlar
+ */
+model ContactLead {
+  id          String          @id @default(uuid())
+  workspaceId String?
+  fullName    String
+  phone       String
+  interest    ContactInterest @default(CALLED)
+  notes       String?
+  source      String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([phone])
+  @@index([interest])
+  @@index([createdAt])
+  @@map("contact_leads")
+}
+
+/**
+ * LWN Telegram AI agent leads (server-to-server upsert by telegramUserId).
+ * Separate from ContactLead CRM phone-book rows.
+ */
+model TelegramAiLead {
+  id                 String               @id @default(uuid())
+  workspaceId        String?
+  source             String               @default("TELEGRAM_AI")
+  telegramUserId     String
+  telegramUsername   String?
+  displayName        String?
+  phone              String?
+  desiredArea        Float?
+  businessType       String?
+  peopleCount        Int?
+  moveInDate         String?
+  budget             Float?
+  interestedRoomIds  String[]             @default([])
+  status             TelegramAiLeadStatus @default(NEW)
+  conversationSummary String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([telegramUserId])
+  @@index([workspaceId])
+  @@index([status])
+  @@index([source])
+  @@index([updatedAt])
+  @@map("telegram_ai_leads")
+}
+
+/** LWN Telegram AI Agent content — admin CMS (scripts / locations / contacts / media). */
+model AiAgentScript {
+  id          String                @id @default(uuid())
+  workspaceId String?
+  title       String
+  category    AiAgentScriptCategory @default(GENERAL)
+  content     String
+  active      Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([category])
+  @@index([active])
+  @@map("ai_agent_scripts")
+}
+
+model AiAgentLocation {
+  id           String   @id @default(uuid())
+  workspaceId  String?
+  title        String
+  address      String
+  landmark     String?
+  mapUrl       String?
+  workingHours String?
+  description  String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([active])
+  @@map("ai_agent_locations")
+}
+
+model AiAgentContact {
+  id               String   @id @default(uuid())
+  workspaceId      String?
+  name             String
+  role             String?
+  phone            String?
+  telegramUsername String?
+  note             String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([active])
+  @@map("ai_agent_contacts")
+}
+
+model AiAgentMedia {
+  id          String               @id @default(uuid())
+  workspaceId String?
+  title       String
+  category    AiAgentMediaCategory @default(OTHER)
+  roomId      String?
+  description String?
+  fileUrl     String
+  active      Boolean              @default(true)
+  sortOrder   Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  room      Property?  @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([category])
+  @@index([roomId])
+  @@index([active])
+  @@index([sortOrder])
+  @@map("ai_agent_media")
+}
+
+model TelegramSession {
+  chatId        String    @id
+  mode          String    @default("menu")
+  pendingEmail  String?
+  ownerUserId   String?
+  pendingUserId String?
+  pendingOtp    String?
+  otpExpiresAt  DateTime?
+  /**
+   * Wizard state (JSON) — serverless-safe, TTL bilan
+   */
+  wizardJson    String?
+  employeeId    String?
+  expiresAt     DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([expiresAt])
+  @@map("telegram_sessions")
+}
+
+/// Telegram update_id dedupe (idempotent webhook)
+model TelegramProcessedUpdate {
+  updateId    BigInt   @id
+  processedAt DateTime @default(now())
+
+  @@map("telegram_processed_updates")
+}
+
+model TelegramAdminDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  chatId    String   @unique
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("telegram_admin_devices")
+}
+
+/// Botda /start bosgan foydalanuvchilar
+model TelegramBotUser {
+  id              String    @id @default(uuid())
+  chatId          String    @unique
+  telegramUserId  String?
+  firstName       String?
+  lastName        String?
+  username        String?
+  phone           String?
+  selectedRole    String?
+  tenantId        String?
+  startCount      Int       @default(1)
+  firstStartAt    DateTime  @default(now())
+  lastStartAt     DateTime  @default(now())
+  phoneVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([phone])
+  @@index([tenantId])
+  @@index([lastStartAt])
+  @@map("telegram_bot_users")
+}
+
+// ===================== MULTI-PLATFORM LISTING POSTING =====================
+
+enum RentalListingStatus {
+  ACTIVE
+  DRAFT
+  RENTED
+  ARCHIVED
+}
+
+enum PostingPlatform {
+  ARENDA_INTERNAL
+  TELEGRAM
+  INSTAGRAM
+  OLX
+  JOYMEE
+  EGASI
+  BESTE
+}
+
+enum PostingJobStatus {
+  PENDING
+  POSTED
+  FAILED
+  MANUAL_REQUIRED
+}
+
+model RentalListing {
+  id            String              @id @default(uuid())
+  title         String
+  region        String?
+  district      String
+  propertyType  String
+  rooms         Int                 @default(1)
+  area          Float               @default(0)
+  price         Float
+  description   String?
+  status        RentalListingStatus @default(ACTIVE)
+  landlordEmail String
+  landlordName  String?
+  legacyLocalId String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  images       RentalListingImage[]
+  jobs         PostingJob[]
+  telegramJobs TelegramPostingJob[]
+
+  @@index([landlordEmail])
+  @@index([status])
+  @@map("rental_listings")
+}
+
+model RentalListingImage {
+  id        String   @id @default(uuid())
+  listingId String
+  url       String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  listing RentalListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@map("rental_listing_images")
+}
+
+model PostingChannel {
+  id        String          @id @default(uuid())
+  platform  PostingPlatform @unique
+  enabled   Boolean         @default(false)
+  settings  Json            @default("{}")
+  secrets   Json            @default("{}")
+  updatedAt DateTime        @updatedAt
+
+  @@map("posting_channels")
+}
+
+model PostingJob {
+  id             String           @id @default(uuid())
+  listingId      String
+  platform       PostingPlatform
+  status         PostingJobStatus @default(PENDING)
+  generatedText  String?
+  manualPackage  Json?
+  externalPostId String?
+  postUrl        String?
+  channelName    String?
+  errorMessage   String?
+  retryCount     Int              @default(0)
+  postedAt       DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  listing RentalListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  logs    PostingLog[]
+
+  @@unique([listingId, platform])
+  @@index([status])
+  @@map("posting_jobs")
+}
+
+model PostingLog {
+  id        String   @id @default(uuid())
+  jobId     String
+  level     String   @default("info")
+  message   String
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  job PostingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("posting_logs")
+}
+
+// ===================== TELEGRAM MULTI-CHANNEL DISTRIBUTION =====================
+
+enum TelegramPostingStatus {
+  PENDING
+  SENDING
+  POSTED
+  FAILED
+}
+
+model TelegramChannel {
+  id                  String    @id @default(uuid())
+  name                String
+  username            String?
+  chatId              String
+  enabled             Boolean   @default(true)
+  regionFilters       String[]  @default([])
+  propertyTypeFilters String[]  @default([])
+  priority            Int       @default(0)
+  isBotAdmin          Boolean?
+  lastAdminCheckAt    DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  jobs TelegramPostingJob[]
+
+  @@index([enabled])
+  @@map("telegram_channels")
+}
+
+model TelegramPostingJob {
+  id             String                @id @default(uuid())
+  listingId      String
+  channelId      String
+  status         TelegramPostingStatus @default(PENDING)
+  caption        String?
+  scheduledAt    DateTime?
+  postedAt       DateTime?
+  externalPostId String?
+  postUrl        String?
+  errorMessage   String?
+  retryCount     Int                   @default(0)
+  maxRetries     Int                   @default(3)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  listing RentalListing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  channel TelegramChannel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  logs    TelegramPostingLog[]
+
+  @@unique([listingId, channelId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([listingId])
+  @@map("telegram_posting_jobs")
+}
+
+model TelegramPostingLog {
+  id        String   @id @default(uuid())
+  jobId     String
+  level     String   @default("info")
+  message   String
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  job TelegramPostingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("telegram_posting_logs")
+}
+
+// ===================== WORK TASKS (Vazifalar + Telegram) =====================
+
+enum WorkTaskUnit {
+  SUNNUR
+  LWN
+}
+
+enum WorkTaskSource {
+  WEB
+  TELEGRAM
+}
+
+enum WorkTaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum WorkTaskStatus {
+  NEW
+  IN_PROGRESS
+  SUBMITTED
+  COMPLETED
+  NOT_COMPLETED
+  CANCELLED
+}
+
+enum WorkTaskTelegramDelivery {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum WorkTaskReportReviewStatus {
+  SUBMITTED
+  APPROVED
+  RETURNED
+}
+
+enum WorkTaskAttachmentType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+/// Vazifa (WorkTask — Prisma Task rezerv so‘z bilan chalkashmasligi uchun)
+model WorkTask {
+  id                  String                   @id @default(uuid())
+  workspaceId         String?
+  title               String
+  description         String?
+  unit                WorkTaskUnit
+  assignedEmployeeId  String
+  createdByUserId     String
+  source              WorkTaskSource           @default(WEB)
+  priority            WorkTaskPriority         @default(NORMAL)
+  dueAt               DateTime?
+  status              WorkTaskStatus           @default(NEW)
+  startedAt           DateTime?
+  submittedAt         DateTime?
+  completedAt         DateTime?
+  notCompletedAt      DateTime?
+  failureReason       String?
+  cancelledAt         DateTime?
+  cancelReason        String?
+  /// Soft-delete: hidden from active lists; status history kept for audit.
+  deletedAt           DateTime?
+  deletedByUserId     String?
+  telegramDelivery    WorkTaskTelegramDelivery @default(PENDING)
+  telegramLastError   String?
+  telegramMessageId   String?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  workspace        Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignedEmployee Employee              @relation(fields: [assignedEmployeeId], references: [id], onDelete: Restrict)
+  createdBy        User                  @relation("TaskCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  deletedBy        User?                 @relation("TaskDeletedBy", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+  reports          WorkTaskReport[]
+  statusEvents     WorkTaskStatusEvent[]
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([unit])
+  @@index([assignedEmployeeId])
+  @@index([createdByUserId])
+  @@index([dueAt])
+  @@index([priority])
+  @@index([telegramDelivery])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("work_tasks")
+}
+
+model WorkTaskReport {
+  id               String                     @id @default(uuid())
+  taskId           String
+  employeeId       String
+  reportText       String?
+  submittedAt      DateTime                   @default(now())
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  reviewComment    String?
+  reviewStatus     WorkTaskReportReviewStatus @default(SUBMITTED)
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  task         WorkTask              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  employee     Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  reviewedBy   User?                 @relation("TaskReportReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  attachments  WorkTaskAttachment[]
+
+  @@index([taskId])
+  @@index([employeeId])
+  @@index([reviewStatus])
+  @@map("work_task_reports")
+}
+
+model WorkTaskAttachment {
+  id                   String                 @id @default(uuid())
+  taskReportId         String
+  type                 WorkTaskAttachmentType
+  storageUrl           String
+  storageKey           String?
+  telegramFileId       String?
+  telegramFileUniqueId String?
+  originalName         String?
+  mimeType             String?
+  size                 Int?
+  createdAt            DateTime               @default(now())
+
+  report WorkTaskReport @relation(fields: [taskReportId], references: [id], onDelete: Cascade)
+
+  @@index([taskReportId])
+  @@map("work_task_attachments")
+}
+
+model WorkTaskStatusEvent {
+  id           String          @id @default(uuid())
+  taskId       String
+  fromStatus   WorkTaskStatus?
+  toStatus     WorkTaskStatus
+  actorUserId  String?
+  actorKind    String          @default("SYSTEM")
+  source       WorkTaskSource  @default(WEB)
+  comment      String?
+  createdAt    DateTime        @default(now())
+
+  task  WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor User?    @relation("TaskStatusActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
+  @@index([createdAt])
+  @@map("work_task_status_events")
+}
+
+// ===================== LWN AQILLI QULF (ichki sozlamalar) =====================
+
+model RoomLockSettings {
+  id                        String    @id @default(uuid())
+  propertyId                String    @unique
+  providerName              String?
+  lockName                  String?
+  deviceId                  String?
+  notes                     String?
+  /**
+   * Ixtiyoriy TTLock cache bog‘lanishi — bitta qulf = ko‘pi bilan bitta xona
+   */
+  ttlockCachedLockId        String?
+  /**
+   * TTLock kirish tarixi oxirgi muvaffaqiyatli sync (UTC)
+   */
+  lastAccessHistorySyncedAt DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  property         Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  ttlockCachedLock TtlockCachedLock? @relation(fields: [ttlockCachedLockId], references: [id], onDelete: Restrict)
+
+  @@unique([ttlockCachedLockId])
+  @@map("room_lock_settings")
+}
+
+model RoomAccessGrant {
+  id             String                   @id @default(uuid())
+  propertyId     String
+  tenantId       String
+  permissionType RoomAccessPermissionType @default(PIN)
+  validFrom      DateTime?
+  validTo        DateTime?
+  status         RoomAccessGrantStatus    @default(PLANNED)
+  notes          String?
+  /**
+   * Bekor qilingan vaqt (UTC) — CANCELLED holatida
+   */
+  revokedAt      DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  property         Property                @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  tenant           Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ttlockCredential TtlockAccessCredential?
+
+  @@index([propertyId])
+  @@index([tenantId])
+  @@index([status])
+  @@map("room_access_grants")
+}
+
+model RoomAccessLogEvent {
+  id                 String   @id @default(uuid())
+  propertyId         String
+  occurredAt         DateTime
+  personLabel        String?
+  eventType          String
+  method             String?
+  direction          String   @default("unknown")
+  result             String
+  source             String
+  /**
+   * TTLock tashqi record ID (String) — dedupe
+   */
+  externalRecordId   String?
+  /**
+   * externalRecordId yo‘q bo‘lsa deterministic fingerprint
+   */
+  recordFingerprint  String?
+  ttlockCachedLockId String?
+  createdAt          DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, externalRecordId])
+  @@unique([propertyId, recordFingerprint])
+  @@unique([ttlockCachedLockId, externalRecordId])
+  @@unique([ttlockCachedLockId, recordFingerprint])
+  @@index([propertyId, occurredAt])
+  @@map("room_access_log_events")
+}
+
+// ===================== TTLock / Sciener =====================
+// Organization modeli yo‘q — connection autentifikatsiyalangan admin/owner (User) ga bog‘lanadi.
+
+model TtlockConnection {
+  id                    String                 @id @default(uuid())
+  ownerUserId           String
+  provider              String                 @default("TTLOCK")
+  status                TtlockConnectionStatus @default(DISCONNECTED)
+  /**
+   * Sciener uid — number aniqligi uchun String
+   */
+  ttlockUid             String?
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  tokenExpiresAt        DateTime?
+  lastConnectedAt       DateTime?
+  lastSyncedAt          DateTime?
+  lastErrorCode         String?
+  lastErrorMessage      String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  owner                   User                     @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  locks                   TtlockCachedLock[]
+  gateways                TtlockGateway[]
+  credentials             TtlockAccessCredential[]
+  remoteCommands          TtlockRemoteCommand[]
+  callbackInbox           TtlockCallbackInbox[]
+  lastCallbackReceivedAt  DateTime?
+  lastCallbackProcessedAt DateTime?
+
+  @@unique([ownerUserId, provider])
+  @@index([status])
+  @@map("ttlock_connections")
+}
+
+model TtlockGateway {
+  id                String                   @id @default(uuid())
+  connectionId      String
+  /**
+   * Sciener gatewayId — String
+   */
+  externalGatewayId String
+  name              String?
+  mac               String?
+  onlineStatus      TtlockDeviceOnlineStatus @default(UNKNOWN)
+  lastHeartbeatAt   DateTime?
+  lastSyncedAt      DateTime?
+  lastEventAt       DateTime?
+  isActive          Boolean                  @default(true)
+  removedAt         DateTime?
+  /**
+   * Maxfiy bo‘lmagan metadata
+   */
+  capabilities      Json?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  connection TtlockConnection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  locks      TtlockCachedLock[]
+
+  @@unique([connectionId, externalGatewayId])
+  @@index([connectionId])
+  @@index([isActive])
+  @@map("ttlock_gateways")
+}
+
+model TtlockCachedLock {
+  id              String                   @id @default(uuid())
+  connectionId    String
+  /**
+   * Tashqi lockId — String (JS number aniqligi)
+   */
+  externalLockId  String
+  name            String
+  mac             String?
+  model           String?
+  firmwareVersion String?
+  battery         Int?
+  hasGateway      Boolean                  @default(false)
+  remoteUnlock    Boolean?
+  passcodeCapable Boolean?
+  eKeyCapable     Boolean?
+  /**
+   * Legacy Boolean (1-bosqich migration). CANONICAL emas.
+   * Yangi kod faqat onlineStatus o‘qiydi/yozadi; farq bo‘lsa onlineStatus ustun.
+   * 1-bosqich migration o‘zgarmaganligi uchun ustun saqlanadi (DROP yo‘q).
+   */
+  online          Boolean?
+  /**
+   * Canonical online holat: UNKNOWN | ONLINE | OFFLINE
+   */
+  onlineStatus    TtlockDeviceOnlineStatus @default(UNKNOWN)
+  lastOnlineAt    DateTime?
+  gatewayId       String?
+  /**
+   * Maxfiy bo‘lmagan capability / meta
+   */
+  capabilities    Json?
+  rawSafe         Json?
+  lastSyncedAt    DateTime?
+  lastEventAt     DateTime?
+  isActive        Boolean                  @default(true)
+  removedAt       DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  connection        TtlockConnection         @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  gateway           TtlockGateway?           @relation(fields: [gatewayId], references: [id], onDelete: SetNull)
+  roomLockSettings  RoomLockSettings[]
+  accessCredentials TtlockAccessCredential[]
+  remoteCommands    TtlockRemoteCommand[]
+
+  @@unique([connectionId, externalLockId])
+  @@index([connectionId])
+  @@index([gatewayId])
+  @@index([isActive])
+  @@map("ttlock_cached_locks")
+}
+
+/**
+ * RoomAccessGrant ga bog‘langan TTLock provider-detail (1:1)
+ */
+model TtlockAccessCredential {
+  id                  String                     @id @default(uuid())
+  roomAccessGrantId   String                     @unique
+  connectionId        String
+  ttlockCachedLockId  String
+  accessType          TtlockAccessCredentialType
+  syncStatus          TtlockAccessSyncStatus     @default(PLANNED)
+  transport           TtlockTransport            @default(REMOTE_GATEWAY)
+  /**
+   * Sciener qaytargan tashqi access ID
+   */
+  externalAccessId    String?
+  /**
+   * AES-256-GCM — parol/eKey hech qanday qismi plaintext saqlanmaydi
+   */
+  credentialEncrypted String?
+  sentAt              DateTime?
+  lastSyncedAt        DateTime?
+  revokedAt           DateTime?
+  lastErrorCode       String?
+  lastErrorMessage    String?
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+
+  grant             RoomAccessGrant            @relation(fields: [roomAccessGrantId], references: [id], onDelete: Cascade)
+  connection        TtlockConnection           @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  lock              TtlockCachedLock           @relation(fields: [ttlockCachedLockId], references: [id], onDelete: Restrict)
+  bluetoothEntries  TtlockBluetoothSyncEntry[]
+
+  @@index([connectionId])
+  @@index([ttlockCachedLockId])
+  @@index([syncStatus])
+  @@map("ttlock_access_credentials")
+}
+
+model TtlockBluetoothSyncSession {
+  id                 String                       @id @default(uuid())
+  ownerUserId        String
+  propertyId         String
+  ttlockCachedLockId String
+  tokenHash          String                       @unique
+  status             TtlockBluetoothSessionStatus @default(CREATED)
+  expiresAt          DateTime
+  usedAt             DateTime?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+
+  entries TtlockBluetoothSyncEntry[]
+
+  @@index([ownerUserId, propertyId])
+  @@index([expiresAt])
+  @@map("ttlock_bluetooth_sync_sessions")
+}
+
+model TtlockBluetoothSyncEntry {
+  id                    String                     @id @default(uuid())
+  sessionId             String
+  credentialId          String
+  status                TtlockBluetoothEntryStatus @default(READY_FOR_BLUETOOTH)
+  validFrom             DateTime
+  validTo               DateTime
+  credentialDeliveredAt DateTime?
+  installedAt           DateTime?
+  lastErrorCode         String?
+  lastErrorMessage      String?
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+
+  session    TtlockBluetoothSyncSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  credential TtlockAccessCredential     @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, credentialId])
+  @@index([credentialId])
+  @@map("ttlock_bluetooth_sync_entries")
+}
+
+/**
+ * Masofadan unlock/lock audit (maxfiy ma’lumot saqlanmaydi)
+ */
+model TtlockRemoteCommand {
+  id                 String                    @id @default(uuid())
+  propertyId         String
+  ttlockCachedLockId String
+  connectionId       String
+  initiatedByUserId  String
+  commandType        TtlockRemoteCommandType
+  status             TtlockRemoteCommandStatus @default(PENDING)
+  idempotencyKey     String                    @unique
+  providerRequestId  String?
+  lastErrorCode      String?
+  lastErrorMessage   String?
+  startedAt          DateTime                  @default(now())
+  finishedAt         DateTime?
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  property    Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  lock        TtlockCachedLock @relation(fields: [ttlockCachedLockId], references: [id], onDelete: Restrict)
+  connection  TtlockConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  initiatedBy User             @relation(fields: [initiatedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([ttlockCachedLockId, status])
+  @@index([propertyId])
+  @@map("ttlock_remote_commands")
+}
+
+// ===================== TTLock 9-bosqich: callback inbox =====================
+
+enum TtlockCallbackInboxStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  DUPLICATE
+  UNRESOLVED
+  FAILED
+}
+
+model TtlockCallbackInbox {
+  id                   String                    @id @default(uuid())
+  connectionId         String?
+  providerDeliveryId   String?
+  eventFingerprint     String
+  notifyType           Int?
+  semanticEventType    String?
+  externalLockId       String?
+  externalGatewayId    String?
+  providerEventAt      DateTime?
+  status               TtlockCallbackInboxStatus @default(RECEIVED)
+  attempts             Int                       @default(0)
+  nextRetryAt          DateTime?
+  receivedAt           DateTime                  @default(now())
+  processingStartedAt  DateTime?
+  processingLeaseUntil DateTime?
+  processingWorkerId   String?
+  processedAt          DateTime?
+  lastErrorCode        String?
+  lastErrorMessage     String?
+  /**
+   * Raw body SHA-256 — to‘liq payload saqlanmaydi
+   */
+  payloadHash          String
+  sanitizedMetadata    Json?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  connection TtlockConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+
+  @@unique([eventFingerprint])
+  @@index([connectionId])
+  @@index([status, nextRetryAt])
+  @@index([status, processingLeaseUntil])
+  @@map("ttlock_callback_inbox")
+}
+
+// ===================== Shartnoma tuzish MVP (ContractRequest) =====================
+
+enum ContractDraftStatus {
+  DRAFT
+  AWAITING_CLIENT
+  CLIENT_FORM_OPENED
+  GENERATING
+  CREATED
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum ContractPartyCategory {
+  INDIVIDUAL
+  LEGAL_ENTITY
+}
+
+enum ContractPartySubtype {
+  NONE
+  SELF_EMPLOYED
+  YTT
+  MCHJ
+}
+
+enum ContractTemplateKind {
+  INDIVIDUAL
+  LEGAL_ENTITY
+}
+
+enum ContractDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model ContractRequest {
+  id                 String                 @id @default(uuid())
+  tenantId           String
+  propertyId         String
+  createdByUserId    String
+  partyCategory      ContractPartyCategory
+  partySubtype       ContractPartySubtype   @default(NONE)
+  templateKind       ContractTemplateKind
+  templateVersion    String                 @default("v1")
+  status             ContractDraftStatus    @default(DRAFT)
+  phoneNormalized    String
+  phoneDisplay       String?
+  contractNumber     String?                @unique
+  contractDate       DateTime?
+  startDate          DateTime
+  endDate            DateTime
+  serviceName        String
+  areaSqm            Int
+  ratePerSqm         Int
+  monthCount         Int
+  monthlyAmount      Int
+  totalAmount        Int
+  paymentDueDay      Int
+  depositAmount      Int
+  adminSnapshot      Json
+  clientSnapshot     Json?
+  lessorSnapshot     Json
+  tokenHash          String
+  tokenExpiresAt     DateTime
+  telegramChatId     String?
+  telegramUserId     String?
+  failReasonSafe     String?
+  leaseContractId    String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property  Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  createdBy User     @relation("ContractRequestCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  statusEvents ContractStatusEvent[]
+  document     ContractGeneratedDocument?
+  deliveries   ContractDeliveryEvent[]
+
+  @@index([tenantId, status])
+  @@index([propertyId])
+  @@index([phoneNormalized, status])
+  @@index([status, createdAt])
+  @@index([tokenHash])
+  @@map("contract_requests")
+}
+
+model ContractStatusEvent {
+  id          String              @id @default(uuid())
+  requestId   String
+  fromStatus  ContractDraftStatus?
+  toStatus    ContractDraftStatus
+  actorUserId String?
+  actorKind   String              @default("SYSTEM")
+  reason      String?
+  createdAt   DateTime            @default(now())
+
+  request ContractRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actor   User?          @relation("ContractStatusActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([requestId, createdAt])
+  @@map("contract_status_events")
+}
+
+model ContractGeneratedDocument {
+  id              String   @id @default(uuid())
+  requestId       String   @unique
+  storageUrl      String
+  storageKey      String?
+  mimeType        String   @default("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+  originalName    String
+  byteSize        Int
+  contentSha256   String
+  templateKind    ContractTemplateKind
+  templateVersion String
+  generatedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  request ContractRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@map("contract_generated_documents")
+}
+
+model ContractDeliveryEvent {
+  id             String                 @id @default(uuid())
+  requestId      String
+  channel        String                 @default("TELEGRAM")
+  status         ContractDeliveryStatus @default(PENDING)
+  telegramChatId String?
+  attempts       Int                    @default(0)
+  nextRetryAt    DateTime?
+  lastErrorSafe  String?
+  sentAt         DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  request ContractRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextRetryAt])
+  @@index([requestId])
+  @@map("contract_delivery_events")
+}
+
+// ===================== AI Employees / Hermes Agent Gateway =====================
+
+enum AgentType {
+  MANAGER
+  PAYMENT
+  ANALYST
+  SYSTEM
+}
+
+enum AgentTriggerType {
+  SCHEDULE
+  EVENT
+  MANUAL
+  TEST
+}
+
+enum AgentRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  SKIPPED
+}
+
+enum AgentActionStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REJECTED
+  DUPLICATE
+}
+
+enum AgentRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model AgentRun {
+  id             String           @id @default(uuid())
+  /// Null only for legacy gateway runs created before workspace scoping.
+  workspaceId    String?
+  agentType      AgentType
+  triggerType    AgentTriggerType
+  triggerRef     String?
+  status         AgentRunStatus   @default(PENDING)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  traceId        String?
+  modelProvider  String?
+  model          String?
+  modelVersion   String?
+  inputTokens    Int?
+  outputTokens   Int?
+  estimatedCost  Decimal?         @db.Decimal(18, 8)
+  metadata       Json?
+  errorCode      String?
+  errorSummary   String?
+  idempotencyKey String?          @unique
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  actions   AgentActionAudit[]
+  workspace Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, agentType, createdAt])
+  @@index([status, createdAt])
+  @@index([agentType, createdAt])
+  @@index([traceId])
+  @@map("agent_runs")
+}
+
+model AgentActionAudit {
+  id             String            @id @default(uuid())
+  workspaceId    String?
+  runId          String?
+  agentType      AgentType
+  action         String
+  riskLevel      AgentRiskLevel    @default(LOW)
+  requiredScope  String?
+  targetType     String?
+  targetId       String?
+  inputSummary   String?
+  outputSummary  String?
+  status         AgentActionStatus @default(PENDING)
+  errorCode      String?
+  idempotencyKey String?           @unique
+  durationMs     Int?
+  createdAt      DateTime          @default(now())
+
+  run       AgentRun?  @relation(fields: [runId], references: [id], onDelete: SetNull)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([runId, createdAt])
+  @@index([action, createdAt])
+  @@map("agent_action_audits")
+}
+
+/// Row "default" (workspaceId null) is the Agent Gateway kill switch; AI Employees use one row per workspace.
+model AgentSettings {
+  id                     String   @id @default("default")
+  workspaceId            String?  @unique
+  masterEnabled          Boolean  @default(false)
+  managerEnabled         Boolean  @default(true)
+  paymentEnabled         Boolean  @default(true)
+  analystEnabled         Boolean  @default(true)
+  telegramReportsEnabled Boolean  @default(false)
+  dryRunDefault          Boolean  @default(true)
+  dailyReportHour        Int      @default(8)
+  timezone               String   @default("Asia/Tashkent")
+  updatedBy              String?
+  updatedAt              DateTime @updatedAt
+  createdAt              DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("agent_settings")
+}
+
+/// Platform owner accounts. Fully separate from `User`, workspace roles and memberships.
+model PlatformAdmin {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("platform_admins")
+}
+
+// ===================== Ijara Attendance Bot (MUSTAQIL — asosiy Telegram botdan alohida) =====================
+
+enum AttendanceCheckInStatus {
+  KELDI
+  KETDI
+}
+
+/** Admin tasdiqlamaguncha Telegramdan avtomatik yaratilgan profil. */
+enum AttendanceProfileStatus {
+  UNVERIFIED
+  VERIFIED
+  REJECTED
+}
+
+/**
+ * Davomat botiga biriktirilgan xodim.
+ * Employee.telegramChatId (asosiy bot) ga tegmaydi — alohida chatId.
+ * Telefon/kontakt talab qilinmaydi: guruh selfisi orqali avtomatik ulanadi.
+ */
+model AttendanceBotLink {
+  id                  String                  @id @default(uuid())
+  workspaceId         String
+  employeeId          String
+  telegramUserId      String                  @unique
+  telegramChatId      String
+  telegramUsername    String?
+  telegramDisplayName String?
+  /** UNVERIFIED = faqat Telegram profili; VERIFIED = admin employee bilan birlashtirgan */
+  profileStatus       AttendanceProfileStatus @default(UNVERIFIED)
+  phone               String?
+  verifiedAt          DateTime?
+  verifiedByUserId    String?
+  rejectedAt          DateTime?
+  rejectedByUserId    String?
+  rejectReason        String?
+  registeredAt        DateTime                @default(now())
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  checkIns  AttendanceCheckIn[]
+
+  @@unique([employeeId, workspaceId])
+  @@index([workspaceId])
+  @@index([telegramChatId])
+  @@index([profileStatus])
+  @@map("attendance_bot_links")
+}
+
+model AttendanceCheckIn {
+  id                 String                   @id @default(uuid())
+  workspaceId        String
+  employeeId         String
+  linkId             String
+  /** Toshkent kalendar kuni YYYY-MM-DD */
+  workDate           String
+  status             AttendanceCheckInStatus  @default(KELDI)
+  /** Profil VERIFIED bo‘lmaguncha UNVERIFIED */
+  verificationStatus AttendanceProfileStatus  @default(UNVERIFIED)
+  selfieFileId       String
+  selfieUniqueId     String?
+  telegramMessageId  String?
+  /** Private storage key (Blob pathname or local relative path). Never a Telegram URL. */
+  selfieStorageKey   String?
+  /** Private Blob URL (server-only). Never returned to clients. */
+  selfieStorageUrl   String?
+  selfieMimeType     String?
+  selfieByteSize     Int?
+  selfieFetchedAt    DateTime?
+  /** Asia/Tashkent ketish vaqti (status=KETDI) */
+  leftAt             DateTime?
+  notes              String?
+  createdAt          DateTime                 @default(now())
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  link      AttendanceBotLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, workDate])
+  @@index([workspaceId, workDate])
+  @@index([linkId])
+  @@index([verificationStatus])
+  @@index([createdAt])
+  @@map("attendance_check_ins")
+}
+
+model AttendanceAuditLog {
+  id          String   @id @default(uuid())
+  workspaceId String
+  actorUserId String?
+  action      String
+  linkId      String?
+  employeeId  String?
+  checkInId   String?
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([linkId])
+  @@map("attendance_audit_logs")
+}
+
+/** Idempotent update processing for the attendance bot only. */
+model AttendanceBotProcessedUpdate {
+  updateId  BigInt   @id
+  createdAt DateTime @default(now())
+
+  @@map("attendance_bot_processed_updates")
+}
+
+// ===================== QR cleanliness feedback =====================
+
+enum CleanlinessRating {
+  VERY_BAD
+  BAD
+  AVERAGE
+  GOOD
+  EXCELLENT
+}
+
+enum CleanlinessFeedbackStatus {
+  NEW
+  IN_REVIEW
+  RESOLVED
+}
+
+enum CleanlinessFeedbackTelegramDelivery {
+  PENDING
+  SENT
+  FAILED
+}
+
+model FeedbackQrCode {
+  id             String   @id @default(uuid())
+  workspaceId    String
+  /** Stable slot 1–32 within workspace. Tokens never rotate on re-ensure. */
+  codeIndex      Int
+  name           String
+  locationLabel  String?
+  /** Print card room/area headline (editable). */
+  roomNumber     String?
+  /** Text printed under the QR on the downloadable card. */
+  printInstruction String @default("Tozalik va kamchiliklar rasmini jo‘nating")
+  publicToken    String   @unique
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  feedbacks CleanlinessFeedback[]
+
+  @@unique([workspaceId, codeIndex])
+  @@index([workspaceId, active])
+  @@map("feedback_qr_codes")
+}
+
+model CleanlinessFeedback {
+  id           String                     @id @default(uuid())
+  workspaceId  String
+  qrCodeId     String
+  rating       CleanlinessRating
+  ratingValue  Int
+  comment      String?
+  status       CleanlinessFeedbackStatus  @default(NEW)
+  clientIpHash String?
+  userAgent    String?
+  /** Telegram group delivery — independent of form success. */
+  telegramDelivery   CleanlinessFeedbackTelegramDelivery @default(PENDING)
+  telegramMessageId  String?
+  telegramLastError  String?
+  telegramNotifiedAt DateTime?
+  createdAt    DateTime                   @default(now())
+  updatedAt    DateTime                   @updatedAt
+
+  workspace Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  qrCode    FeedbackQrCode             @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+  photos    CleanlinessFeedbackPhoto[]
+  events    FeedbackStatusEvent[]
+
+  @@index([workspaceId, createdAt])
+  @@index([qrCodeId, createdAt])
+  @@index([status])
+  @@index([ratingValue])
+  @@index([telegramDelivery])
+  @@map("cleanliness_feedbacks")
+}
+
+model CleanlinessFeedbackPhoto {
+  id          String   @id @default(uuid())
+  feedbackId  String
+  storageKey  String
+  /** Private Blob URL — server-only, never returned to clients. */
+  storageUrl  String?
+  mimeType    String
+  byteSize    Int
+  createdAt   DateTime @default(now())
+
+  feedback CleanlinessFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId])
+  @@map("cleanliness_feedback_photos")
+}
+
+model FeedbackStatusEvent {
+  id          String                    @id @default(uuid())
+  feedbackId  String
+  fromStatus  CleanlinessFeedbackStatus?
+  toStatus    CleanlinessFeedbackStatus
+  actorUserId String?
+  comment     String?
+  createdAt   DateTime                  @default(now())
+
+  feedback CleanlinessFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId, createdAt])
+  @@map("feedback_status_events")
+}
+
+// ===================== ROBOTRENT GLOBAL =====================
+
+model RobotRentApplication {
+  id                 String                       @id @default(uuid())
+  trackingCode       String                       @unique
+  type               RobotRentApplicationType
+  status             RobotRentApplicationStatus   @default(RECEIVED)
+  submitIpHash       String?
+  companyName        String?
+  city               String?
+  objectType         String?
+  areaSqm            Decimal?                     @db.Decimal(12, 2)
+  phone              String?
+  startDate          DateTime?
+  serviceCity        String?
+  robotModel         String?
+  hasDemoRobot       Boolean?
+  serviceCapability  String?
+  country            String?
+  techDocumentNote   String?
+  monthlyRentalTerms String?
+  email              String?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+
+  statusEvents  RobotRentStatusEvent[]
+  trial         RobotRentTrial?
+  rentalOffers  RobotRentRentalOffer[]
+
+  @@index([type, status])
+  @@index([createdAt])
+  @@index([phone])
+  @@map("robotrent_applications")
+}
+
+model RobotRentStatusEvent {
+  id            String                     @id @default(uuid())
+  applicationId String
+  status        RobotRentApplicationStatus
+  note          String?
+  actorUserId   String?
+  createdAt     DateTime                   @default(now())
+
+  application RobotRentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User?                @relation("RobotRentStatusActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@map("robotrent_status_events")
+}
+
+model RobotRentRobotModel {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  description String?
+  imageUrl    String?
+  highlights  Json?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trials RobotRentTrial[]
+
+  @@map("robotrent_robot_models")
+}
+
+model RobotRentTrial {
+  id                  String    @id @default(uuid())
+  applicationId       String    @unique
+  robotModelId        String?
+  trialZone           String?
+  startDate           DateTime?
+  trialDays           Int?
+  dailyRate           Decimal?  @db.Decimal(14, 2)
+  dailyCleanedAreaSqm Decimal?  @db.Decimal(12, 2)
+  costNotes           String?
+  reportSummary       String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  application RobotRentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  robotModel  RobotRentRobotModel? @relation(fields: [robotModelId], references: [id], onDelete: SetNull)
+
+  @@map("robotrent_trials")
+}
+
+model RobotRentRentalOffer {
+  id            String    @id @default(uuid())
+  applicationId String
+  monthlyAmount Decimal?  @db.Decimal(14, 2)
+  currency      String    @default("UZS")
+  terms         String?
+  validUntil    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  application RobotRentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("robotrent_rental_offers")
+}

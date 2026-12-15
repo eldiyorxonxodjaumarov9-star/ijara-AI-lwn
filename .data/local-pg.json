@@ -1,0 +1,9 @@
+{
+  "databaseUrl": "postgresql://postgres:postgres@127.0.0.1:55432/ijara_ai_dev",
+  "port": 55432,
+  "database": "ijara_ai_dev",
+  "startedAt": "2026-11-26T23:35:06.335Z",
+  "pid": 8496,
+  "dataDir": "D:\\arenda Ai-restored\\.data\\local-pg",
+  "keepData": true
+}
